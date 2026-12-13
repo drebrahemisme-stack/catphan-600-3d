@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Catphan® 600 • Pure JS 3D Phantom</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+
+  <header id="top-header" class="neu-panel">
+    <span class="status-dot"></span>
+    <span class="title-main">Catphan® 600</span>
+    <span class="title-sub">• PMMA / Water Phantom (3D)</span>
+  </header>
+
+  <div id="active-callout"></div>
+  <div id="error-banner"></div>
+  <div id="hover-tooltip"></div>
+
+  <aside id="textbook-panel" class="neu-panel" data-side="right" aria-hidden="true">
+    <div class="sheet-handle" id="sheet-handle"></div>
+    <div class="textbook-topbar">
+      <span class="textbook-eyebrow" id="textbook-eyebrow">—</span>
+      <button class="neu-btn" id="textbook-close" title="إغلاق">✕</button>
+    </div>
+    <h2 class="textbook-title" id="textbook-title">—</h2>
+    <div class="textbook-body" id="textbook-body"></div>
+    <div class="textbook-nav">
+      <button class="neu-btn" id="textbook-prev">← السابق</button>
+      <button class="neu-btn" id="textbook-next">التالي →</button>
+    </div>
+  </aside>
+
+  <nav id="bottom-dock" class="neu-panel" aria-label="التحكم بالمجسم والشرائح">
+    <div class="dock-row" id="module-buttons">
+      <button class="neu-btn active" data-mod="all">الكل (مجمع)</button>
+      <button class="neu-btn" data-mod="ctp404">1 • CTP404</button>
+      <button class="neu-btn" data-mod="ctp528">2 • CTP528 (MTF)</button>
+      <button class="neu-btn" data-mod="ctp515">3 • CTP515</button>
+      <button class="neu-btn" data-mod="ctp486">4 • CTP486</button>
+      <button class="neu-btn" data-mod="ctp591">5 • CTP591</button>
+    </div>
+
+    <div class="dock-row">
+      <button class="neu-btn" id="btn-autorotate" title="تدوير تلقائي">
+        <span>↻</span><span>تدوير تلقائي</span>
+      </button>
+      <button class="neu-btn" id="btn-explode" title="فك جميع الوحدات">
+        <span>⤢</span><span>فك الكل</span>
+      </button>
+      <div class="zoom-group">
+        <button class="zoom-btn" id="btn-zoom-out" title="تصغير">−</button>
+        <span class="zoom-label" id="zoom-readout">100%</span>
+        <button class="zoom-btn" id="btn-zoom-in" title="تكبير">+</button>
+      </div>
+      <button class="neu-btn" id="btn-reset" title="إعادة ضبط العرض">
+        <span>↺</span><span>إعادة ضبط</span>
+      </button>
+    </div>
+
+    <div class="dock-row">
+      <div class="angle-controls">
+        <label>Yaw</label>
+        <input type="number" id="input-yaw" class="angle-input" min="0" max="360" step="5" value="0">
+        <label>Pitch</label>
+        <input type="number" id="input-pitch" class="angle-input" min="-60" max="60" step="5" value="0">
+        <button class="zoom-btn" id="btn-zero-angle" title="تصفير الزوايا" style="width: auto; padding: 0 8px; font-size: 11px; border-radius: 12px; margin-left: 4px;">0°</button>
+      </div>
+    </div>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/math.js"></script>
+  <script src="js/primitives.js"></script>
+  <script src="js/modules.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
