@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   Catphan® 600 — UI Layer (Final Complete Version)
+   Catphan® 600 — UI Layer (Final Rotation Fix)
    ========================================================================== */
 
 const panelEl       = document.getElementById('textbook-panel');
@@ -22,7 +22,6 @@ function getPanelWidth() {
   return Math.min(420, width * 0.38);
 }
 
-/* 💡 دالة مساعدة لترتيب العناصر حسب NAV_ORDER */
 function getOrderedTargets() {
   if (!state.selectedMod || state.selectedMod === 'all') return [];
   const order = NAV_ORDER[state.selectedMod];
@@ -32,7 +31,6 @@ function getOrderedTargets() {
   }).filter(Boolean);
 }
 
-/* 💡 دالة المعلومات كاملة (تم إرجاعها بالكامل هنا) */
 function getTextbookContent(hit) {
   const modNames = {
     ctp404: 'Sensitometry & Geometry',
@@ -85,6 +83,8 @@ function getTextbookContent(hit) {
       bodyHTML = '<h3>' + ramp.label + '</h3>' +
         '<p><strong>Angle:</strong> ' + CTP404_RAMP_ANGLE_DEG + '°</p>' +
         '<p><strong>Purpose:</strong> Measures slice thickness. The 23° wire creates a known relationship between z-position and in-plane displacement.</p>';
+    } else {
+      bodyHTML = '<h3>CTP404 Module</h3><p>Select a specific insert or target for details.</p>';
     }
   } else if (hit.modKey === 'ctp528') {
     if (hit.id.indexOf('ctp528-lp-') === 0) {
@@ -95,6 +95,8 @@ function getTextbookContent(hit) {
     } else if (hit.id.indexOf('ctp528-bead-') === 0) {
       bodyHTML = '<h3>Tungsten Bead ⌀' + CTP528_BEAD_DIAMETER_MM + ' mm</h3>' +
         '<p><strong>Purpose:</strong> Point Spread Function (PSF) analysis. Used to compute MTF via the bead method (AAPM TG-233).</p>';
+    } else {
+      bodyHTML = '<h3>CTP528 Module</h3><p>Select a specific gauge or bead for details.</p>';
     }
   } else if (hit.modKey === 'ctp515') {
     if (hit.id.indexOf('ctp515-supra-') === 0) {
@@ -115,6 +117,8 @@ function getTextbookContent(hit) {
           '<li><strong>Contrast:</strong> ' + CTP515_SUB_CONTRAST + '%</li>' +
         '</ul>' +
         '<p><strong>Purpose:</strong> Tests partial volume and slice thickness effects on low-contrast detectability.</p>';
+    } else {
+      bodyHTML = '<h3>CTP515 Module</h3><p>Select a low-contrast target for details.</p>';
     }
   } else if (hit.modKey === 'ctp486') {
     const roi = CTP486_ROIS.find(function (r) { return r.id === hit.id; });
@@ -122,6 +126,8 @@ function getTextbookContent(hit) {
       bodyHTML = '<h3>' + roi.label + '</h3>' +
         '<p><strong>Purpose:</strong> Measures image uniformity. The mean HU here should match the center within ±20 HU.</p>' +
         '<p><strong>Clinical:</strong> Non-uniformity indicates beam hardening (cupping) or scatter artifacts.</p>';
+    } else {
+      bodyHTML = '<h3>CTP486 Module</h3><p>Select an ROI for uniformity details.</p>';
     }
   } else if (hit.modKey === 'ctp591') {
     if (hit.id.indexOf('ctp591-bead-') === 0) {
@@ -131,13 +137,15 @@ function getTextbookContent(hit) {
       const ramp = CTP591_RAMPS.find(function (r) { return r.id === hit.id; });
       bodyHTML = '<h3>' + (ramp ? ramp.label : 'Bead Ramp') + '</h3>' +
         '<p><strong>Purpose:</strong> Measures slice thickness. Bead ramps at 23° create a known z→xy relationship for accurate thickness calculation.</p>';
+    } else {
+      bodyHTML = '<h3>CTP591 Module</h3><p>Select a bead or ramp for details.</p>';
     }
   }
 
   return {
     eyebrow: hit.modKey.toUpperCase() + ' • ' + (modNames[hit.modKey] || ''),
     title: title,
-    bodyHTML: bodyHTML || '<p>No data available for this element.</p>'
+    bodyHTML: bodyHTML
   };
 }
 
@@ -152,18 +160,23 @@ function updatePanelContent(hit) {
   updateNavButtons();
 }
 
-/* 💡 حركة الساعة 12 */
+/* 💡 هنا السحر: اللف حول المحور عشان الجزء يبقى في الساعة 12 */
 function safePanTo(hit) {
   const willBeSheet = width <= 900;
 
-  if (willBeSheet) {
-    const safeTopPx = 100; 
-    const desiredY = safeTopPx + 60; // 12 o'clock area
-    const desiredX = width / 2;
+  if (hit.worldPos) {
+    // بنحسب الزاوية اللي تخلي الجزء ده في وش الكاميرا
+    const targetYaw = Math.atan2(-hit.worldPos.x, hit.worldPos.z);
+    state.targetYaw = targetYaw;
+    state.targetPitch = 0; // بنخلي البيتش صفر عشان ميلفش بشكل غريب
+  }
 
-    state.targetPanY = state.panY + (desiredY - hit.sy);
-    state.targetPanX = state.panX + (desiredX - hit.sx);
+  if (willBeSheet) {
+    // بنرفع الفانتوم لفوق ونوسّطه عشان يبقى في الساعة 12
+    state.targetPanY = -40; 
+    state.targetPanX = 0;
   } else {
+    // ديسكتوب
     const panelW = getPanelWidth();
     let shiftX = 0;
     if (state.panel.side === 'right') {
@@ -212,7 +225,6 @@ function openTextbookPanel(hit, side) {
   updateNavButtons();
 }
 
-/* 💡 الرجوع للوضع الطبيعي */
 function closeTextbookPanel() {
   panelEl.classList.remove('open');
   panelEl.setAttribute('aria-hidden', 'true');
@@ -221,6 +233,7 @@ function closeTextbookPanel() {
   state.panel.targetWorldPos = null;
   state.panel.targetHit = null;
   
+  // 💡 الرجوع للوضع الطبيعي (زاوية 10 درجات ووسط الشاشة)
   state.targetYaw = 10 * Math.PI / 180;
   state.targetPitch = 0;
   state.targetPanX = 0;
@@ -233,7 +246,6 @@ function closeTextbookPanel() {
 
 function updateNavButtons() {
   if (!panelPrevBtn || !panelNextBtn) return;
-
   const items = getOrderedTargets();
   const enabled = state.panel.open && items.length > 1;
   panelPrevBtn.disabled = !enabled;
@@ -294,8 +306,8 @@ function applyAngleInputs() {
   if (!yawInp || !pitchInp) return;
   const yawDeg = parseFloat(yawInp.value);
   const pitchDeg = parseFloat(pitchInp.value);
-  if (!isNaN(yawDeg)) { state.yaw = yawDeg * DEG2RAD; state.targetYaw = state.yaw; }
-  if (!isNaN(pitchDeg)) { state.pitch = clamp(pitchDeg, -60, 60) * DEG2RAD; state.targetPitch = state.pitch; }
+  if (!isNaN(yawDeg)) { state.targetYaw = yawDeg * DEG2RAD; }
+  if (!isNaN(pitchDeg)) { state.targetPitch = clamp(pitchDeg, -60, 60) * DEG2RAD; }
 }
 
 function onInspectSelection(selection) {
