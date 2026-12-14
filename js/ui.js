@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   Catphan® 600 — UI Layer (Updated with NAV_ORDER & 12 o'clock)
+   Catphan® 600 — UI Layer (Final Complete Version)
    ========================================================================== */
 
 const panelEl       = document.getElementById('textbook-panel');
@@ -22,28 +22,125 @@ function getPanelWidth() {
   return Math.min(420, width * 0.38);
 }
 
-/* 💡 دالة مساعدة عشان ترتب العناصر حسب الترتيب اللي في config.js */
+/* 💡 دالة مساعدة لترتيب العناصر حسب NAV_ORDER */
 function getOrderedTargets() {
   if (!state.selectedMod || state.selectedMod === 'all') return [];
   const order = NAV_ORDER[state.selectedMod];
   if (!order) return [];
-  return order.map(function(id) { return hitTargets.find(function(t) { return t.id === id; }); }).filter(Boolean);
+  return order.map(function(id) { 
+    return hitTargets.find(function(t) { return t.id === id; }); 
+  }).filter(Boolean);
 }
 
+/* 💡 دالة المعلومات كاملة (تم إرجاعها بالكامل هنا) */
 function getTextbookContent(hit) {
-  // (نفس المحتوى القديم بدون تغيير - اختصاراً للمساحة)
-  const modNames = { ctp404: 'Sensitometry', ctp528: 'MTF', ctp515: 'Low Contrast', ctp486: 'Uniformity', ctp591: 'MTF Beads' };
+  const modNames = {
+    ctp404: 'Sensitometry & Geometry',
+    ctp528: 'High Resolution / MTF',
+    ctp515: 'Low Contrast',
+    ctp486: 'Uniformity',
+    ctp591: 'Slice Thickness & MTF Beads'
+  };
+  const prefix = hit.modKey.toUpperCase() + ' • ';
   let title = hit.label || '';
-  if (title.indexOf(hit.modKey.toUpperCase() + ' • ') === 0) title = title.substring(title.indexOf(' • ') + 3);
-  let bodyHTML = '<p>Details for ' + title + '</p>';
-  // ... (استخدم نفس الكود القديم للـ getTextbookContent بالظبط هنا) ...
-  // *ملاحظة: لقد اختصرتها هنا للتوضيح بس في الملف الفعلي لازم تحط الكود كامل زي ما هو*
-  
-  // عشان أريحك، أنا هبعتلك الكود كامل في الرد عشان تنسخه بدون اختصار
-  return { eyebrow: hit.modKey, title: title, bodyHTML: bodyHTML };
+  if (title.indexOf(prefix) === 0) title = title.substring(prefix.length);
+
+  const tableHTML =
+    '<details class="hud-table">' +
+      '<summary>HU Values (120 kVp)</summary>' +
+      '<table>' +
+        '<thead><tr><th>Material</th><th>HU</th><th>Tol.</th></tr></thead>' +
+        '<tbody>' +
+          HU_TABLE.map(function (r) {
+            return '<tr><td>' + r.material + '</td><td>' + r.expected + '</td><td>±' + r.tolerance + '</td></tr>';
+          }).join('') +
+        '</tbody>' +
+      '</table>' +
+    '</details>';
+
+  let bodyHTML = '';
+
+  if (hit.modKey === 'ctp404') {
+    const ins  = CTP404_INSERTS.find(function (i) { return i.id === hit.id; });
+    const sph  = CTP404_ACRYLIC_SPHERES.find(function (s) { return s.id === hit.id; });
+    const node = CTP404_GEOMETRY_NODES.find(function (n) { return n.id === hit.id; });
+    const ramp = CTP404_RAMPS.find(function (r) { return r.id === hit.id; });
+
+    if (ins) {
+      bodyHTML = '<h3>Material: ' + ins.name + '</h3>' +
+        '<ul>' +
+          '<li><strong>Expected HU:</strong> ' + ins.hu + '</li>' +
+          '<li><strong>Tolerance:</strong> ±' + ins.huTol + ' HU</li>' +
+        '</ul>' +
+        '<p><strong>Purpose:</strong> Verifies HU accuracy and linearity. Used to construct calibration curves and detect beam hardening.</p>' +
+        tableHTML;
+    } else if (sph) {
+      bodyHTML = '<h3>Acrylic Sphere ⌀' + sph.dMM + ' mm</h3>' +
+        '<p><strong>Purpose:</strong> Tests partial volume averaging. The five spheres (⌀2–10 mm) verify the system\'s ability to resolve small high-contrast objects.</p>';
+    } else if (node) {
+      bodyHTML = '<h3>' + node.label + '</h3>' +
+        '<p><strong>Distance:</strong> ' + CTP404_GEOMETRY_DISTANCE_MM + ' mm between adjacent nodes.</p>' +
+        '<p><strong>Purpose:</strong> Measures in-plane geometry (pixel size). The Teflon pin has high contrast for accurate localization.</p>';
+    } else if (ramp) {
+      bodyHTML = '<h3>' + ramp.label + '</h3>' +
+        '<p><strong>Angle:</strong> ' + CTP404_RAMP_ANGLE_DEG + '°</p>' +
+        '<p><strong>Purpose:</strong> Measures slice thickness. The 23° wire creates a known relationship between z-position and in-plane displacement.</p>';
+    }
+  } else if (hit.modKey === 'ctp528') {
+    if (hit.id.indexOf('ctp528-lp-') === 0) {
+      const lp = parseInt(hit.id.replace('ctp528-lp-', ''), 10);
+      bodyHTML = '<h3>Line-Pair Gauge: ' + lp + ' lp/cm</h3>' +
+        '<p><strong>Purpose:</strong> Measures high-contrast spatial resolution. The 21 gauges span 1–21 lp/cm.</p>' +
+        '<p><strong>MTF:</strong> Higher lp/cm requires better resolution to be resolved. The highest resolvable gauge correlates with the MTF cutoff frequency.</p>';
+    } else if (hit.id.indexOf('ctp528-bead-') === 0) {
+      bodyHTML = '<h3>Tungsten Bead ⌀' + CTP528_BEAD_DIAMETER_MM + ' mm</h3>' +
+        '<p><strong>Purpose:</strong> Point Spread Function (PSF) analysis. Used to compute MTF via the bead method (AAPM TG-233).</p>';
+    }
+  } else if (hit.modKey === 'ctp515') {
+    if (hit.id.indexOf('ctp515-supra-') === 0) {
+      const parts = hit.id.split('-');
+      const contrast = parts[2];
+      const diam = parts[3];
+      bodyHTML = '<h3>Supra-slice Target</h3>' +
+        '<ul>' +
+          '<li><strong>Diameter:</strong> ' + diam + ' mm</li>' +
+          '<li><strong>Contrast:</strong> ' + contrast + '%</li>' +
+        '</ul>' +
+        '<p><strong>Purpose:</strong> Low-contrast detection. Evaluates the system\'s ability to resolve objects with tiny differences from background.</p>';
+    } else if (hit.id.indexOf('ctp515-sub-') === 0) {
+      const diam = hit.id.replace('ctp515-sub-', '');
+      bodyHTML = '<h3>Sub-slice Target</h3>' +
+        '<ul>' +
+          '<li><strong>Diameter:</strong> ' + diam + ' mm</li>' +
+          '<li><strong>Contrast:</strong> ' + CTP515_SUB_CONTRAST + '%</li>' +
+        '</ul>' +
+        '<p><strong>Purpose:</strong> Tests partial volume and slice thickness effects on low-contrast detectability.</p>';
+    }
+  } else if (hit.modKey === 'ctp486') {
+    const roi = CTP486_ROIS.find(function (r) { return r.id === hit.id; });
+    if (roi) {
+      bodyHTML = '<h3>' + roi.label + '</h3>' +
+        '<p><strong>Purpose:</strong> Measures image uniformity. The mean HU here should match the center within ±20 HU.</p>' +
+        '<p><strong>Clinical:</strong> Non-uniformity indicates beam hardening (cupping) or scatter artifacts.</p>';
+    }
+  } else if (hit.modKey === 'ctp591') {
+    if (hit.id.indexOf('ctp591-bead-') === 0) {
+      bodyHTML = '<h3>MTF Bead ⌀' + CTP591_BEAD_DIAMETER_MM + ' mm</h3>' +
+        '<p><strong>Purpose:</strong> In-plane MTF via the bead method. Beads are arranged at multiple positions for PSF analysis.</p>';
+    } else if (hit.id.indexOf('ctp591-ramp-') === 0) {
+      const ramp = CTP591_RAMPS.find(function (r) { return r.id === hit.id; });
+      bodyHTML = '<h3>' + (ramp ? ramp.label : 'Bead Ramp') + '</h3>' +
+        '<p><strong>Purpose:</strong> Measures slice thickness. Bead ramps at 23° create a known z→xy relationship for accurate thickness calculation.</p>';
+    }
+  }
+
+  return {
+    eyebrow: hit.modKey.toUpperCase() + ' • ' + (modNames[hit.modKey] || ''),
+    title: title,
+    bodyHTML: bodyHTML || '<p>No data available for this element.</p>'
+  };
 }
 
-/* 💡 تحديث محتوى اللوحة */
 function updatePanelContent(hit) {
   const content = getTextbookContent(hit);
   panelEyebrow.textContent = content.eyebrow;
@@ -55,12 +152,11 @@ function updatePanelContent(hit) {
   updateNavButtons();
 }
 
-/* 💡 سحر الـ 12 o'clock: بنحرك الفانتوم فوق ونوسّطه */
+/* 💡 حركة الساعة 12 */
 function safePanTo(hit) {
   const willBeSheet = width <= 900;
 
   if (willBeSheet) {
-    // بنجبر الفانتوم إنه يروح فوق عند الساعة 12
     const safeTopPx = 100; 
     const desiredY = safeTopPx + 60; // 12 o'clock area
     const desiredX = width / 2;
@@ -92,7 +188,6 @@ function openTextbookPanel(hit, side) {
   state.panel.isSheet = willBeSheet;
   state.panel.side = willBeSheet ? 'bottom' : side;
 
-  // بنحسب الـ Pan الجديد
   if (!wasOpen || (wasSheet !== willBeSheet)) {
     safePanTo(hit);
   }
@@ -117,7 +212,7 @@ function openTextbookPanel(hit, side) {
   updateNavButtons();
 }
 
-/* 💡 عند الإغلاق: الفانتوم يرجع لزاويته الطبيعية (10 درجات) */
+/* 💡 الرجوع للوضع الطبيعي */
 function closeTextbookPanel() {
   panelEl.classList.remove('open');
   panelEl.setAttribute('aria-hidden', 'true');
@@ -126,7 +221,6 @@ function closeTextbookPanel() {
   state.panel.targetWorldPos = null;
   state.panel.targetHit = null;
   
-  // رجوع لزاوية 10 درجات وللوسط
   state.targetYaw = 10 * Math.PI / 180;
   state.targetPitch = 0;
   state.targetPanX = 0;
@@ -137,11 +231,10 @@ function closeTextbookPanel() {
   updateNavButtons();
 }
 
-/* 💡 استخدام الترتيب الجديد (NAV_ORDER) */
 function updateNavButtons() {
   if (!panelPrevBtn || !panelNextBtn) return;
 
-  const items = getOrderedTargets(); // الترتيب المخصص
+  const items = getOrderedTargets();
   const enabled = state.panel.open && items.length > 1;
   panelPrevBtn.disabled = !enabled;
   panelNextBtn.disabled = !enabled;
@@ -178,7 +271,7 @@ function navigateSubItem(direction) {
   state.selectedSubItem = nextItem;
   
   updatePanelContent(nextItem);
-  safePanTo(nextItem); // بنحرك الشاشة عشان العنصر الجديد يظهر فوق
+  safePanTo(nextItem);
 }
 
 function updateAngleInputs() {
@@ -376,7 +469,6 @@ window.addEventListener('pointermove', function (e) {
   state.lastX = e.clientX;
   state.lastY = e.clientY;
   
-  // تحديث زوايا الهدف أثناء السحب عشان الحركة تبقى ناعمة
   state.targetYaw += dx * 0.0085;
   state.targetPitch = clamp(state.targetPitch + dy * 0.0075, -Math.PI / 3, Math.PI / 3);
   
