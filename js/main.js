@@ -18,10 +18,16 @@ let dpr = 1;
 let hitTargets = [];
 const renderQueue = [];
 
-/* ---------- 4) الحالة العامة ---------- */
+/* ---------- 4) الحالة العامة (تم تعديل الزوايا لـ 10 درجات) ---------- */
 const state = {
-  yaw: -0.56,
-  pitch: 0.34,
+  /* الزاوية الافتراضية: 10 درجات لليسار، و0 للبيتش */
+  yaw: 10 * Math.PI / 180,
+  pitch: 0,
+  
+  /* أضفنا أهداف الزوايا للحركة الناعمة (12 o'clock) */
+  targetYaw: 10 * Math.PI / 180,
+  targetPitch: 0,
+  
   zoom: 1.0,
   targetZoom: 1.0,
   autoRotate: false,
@@ -72,7 +78,6 @@ function resizeCanvas() {
     canvas.height = Math.max(240, Math.floor(h * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   } catch (err) {
-    // showError معرّفة في render.js
     if (typeof showError === 'function') showError('تعذر ضبط أبعاد لوحة الرسم: ' + err.message);
   }
 }
