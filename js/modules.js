@@ -1,11 +1,9 @@
 'use strict';
 
 /* ==========================================================================
-   Catphan® 600 — Module Builders (CTP404, CTP528, CTP515, CTP486, CTP591)
-   + Outer PMMA Shell + Exploded-view helpers
+   Catphan® 600 — Module Builders
    ========================================================================== */
 
-/* ---------- 1) خط رفيع يربط الشريحة المرفوعة بقاعدتها ---------- */
 function drawTierGuide(modKey, ox, oy, oz, baseY) {
   const liftProgress = state.liftAmounts[modKey];
   if (liftProgress <= 0.05) return;
@@ -36,7 +34,6 @@ function drawTierGuide(modKey, ox, oy, oz, baseY) {
   });
 }
 
-/* ---------- 2) بطاقة اسم الشريحة المرفوعة ---------- */
 function drawPulledOutLabel3D(modKey, ox, oy, oz) {
   const meta = MODULE_META[modKey];
   if (!meta) return;
@@ -77,7 +74,20 @@ function drawPulledOutLabel3D(modKey, ox, oy, oz) {
   });
 }
 
-/* ---------- 3) شريحة CTP404 — 8 مواد + 5 كرات أكريليك + 4 عقد هندسية + 2 ramps ---------- */
+/* دالة مساعدة عشان نضيف منطقة ضغط لجسم السلايس */
+function registerBodyHit(modKey, frame, zDepth) {
+  const meta = MODULE_META[modKey];
+  const centerV = transformView(frame(0, 0, 0));
+  const centerP = project(centerV);
+  registerSubHit(
+    { id: modKey + '-body', modKey: modKey, label: meta.code + ' • ' + meta.title },
+    centerP.sx, centerP.sy,
+    PHANTOM_INNER_R * centerP.scale * 0.85, // مساحة ضغط كبيرة تغطي الجسم
+    zDepth, // العمق
+    frame(0, 0, 0)
+  );
+}
+
 function buildModuleCTP404(ox, oy, oz, alpha) {
   const frame = makeFrame(ox, oy, oz);
   const half = MODULE_HALF_DEPTH;
@@ -85,12 +95,13 @@ function buildModuleCTP404(ox, oy, oz, alpha) {
   const segs = getSegments();
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
 
-  // جسم الشريحة
+  // تسجيل جسم السلايس عشان الضغط
+  registerBodyHit('ctp404', frame, transformView(frame(0, 0, 0)).z - 5);
+
   addCylinder(frame, PHANTOM_INNER_R, -half, half, segs.body,
     function (n) { return pmmaBodyFill(n, meta.bodyTint); },
     'rgba(255,255,255,0.22)', alpha * 0.36);
 
-  // الغطاء العلوي + الاسم
   addDiscCap(frame, PHANTOM_INNER_R, half, segs.body, true,
     function (n) { return shadeColor(meta.capTint, n, 0.76, 0.20, 42, 0.26); },
     function (c, f, rad, zP) {
@@ -101,18 +112,15 @@ function buildModuleCTP404(ox, oy, oz, alpha) {
       c.fillText('CTP404', p.sx, p.sy);
     }, alpha * 0.46, null, { specular: !isMobile, rim: true });
 
-  // منحدرات الأسلاك (Wire Ramps) — 23° لقياس سماكة الشريحة
   CTP404_RAMPS.forEach(function (ramp, i) {
-    const rampX = 0;
     const rampY = (i === 0) ? 80 : -80;
-    addWireRamp(frame, rampX, rampY, ramp.slopeDir, half + 1.5,
+    addWireRamp(frame, 0, rampY, ramp.slopeDir, half + 1.5,
       CTP404_RAMP_ANGLE_DEG, 38, {
         id: ramp.id, modKey: 'ctp404',
         label: 'CTP404 • ' + ramp.label
       }, alpha * 0.9);
   });
 
-  // 8 مواد على حلقة نصف قطرها 64mm
   CTP404_INSERTS.forEach(function (ins) {
     const ix = Math.cos(ins.angle) * CTP404_INSERT_RING_MM;
     const iy = Math.sin(ins.angle) * CTP404_INSERT_RING_MM;
@@ -159,7 +167,6 @@ function buildModuleCTP404(ox, oy, oz, alpha) {
     });
   });
 
-  // 5 كرات أكريليك (Partial Volume) على قوس داخلي r=35mm
   const sphereAngles = [-130, -65, 0, 65, 130].map(function (d) { return d * DEG2RAD; });
   CTP404_ACRYLIC_SPHERES.forEach(function (sph, i) {
     const sx = Math.cos(sphereAngles[i]) * 35;
@@ -170,7 +177,6 @@ function buildModuleCTP404(ox, oy, oz, alpha) {
     });
   });
 
-  // 4 عقد هندسية (Pixel Size) — 50mm بين كل عقدتين
   CTP404_GEOMETRY_NODES.forEach(function (node) {
     const rgb = node.isTeflon ? [248, 250, 252] : [148, 163, 184];
     addSphere(frame, node.x, node.y, half + 2, 3.5, rgb, alpha * 0.95, {
@@ -180,13 +186,14 @@ function buildModuleCTP404(ox, oy, oz, alpha) {
   });
 }
 
-/* ---------- 4) شريحة CTP528 — 21 Line-Pair Gauge + 2 WC beads ---------- */
 function buildModuleCTP528(ox, oy, oz, alpha) {
   const frame = makeFrame(ox, oy, oz);
   const half = MODULE_HALF_DEPTH;
   const meta = MODULE_META.ctp528;
   const segs = getSegments();
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+  registerBodyHit('ctp528', frame, transformView(frame(0, 0, 0)).z - 5);
 
   addCylinder(frame, PHANTOM_INNER_R, -half, half, segs.body,
     function (n) { return pmmaBodyFill(n, meta.bodyTint); },
@@ -202,7 +209,6 @@ function buildModuleCTP528(ox, oy, oz, alpha) {
       c.fillText('CTP528 • MTF', p.sx, p.sy);
     }, alpha * 0.46, null, { specular: !isMobile, rim: true });
 
-  // حلقة خارجية خفيفة للتنظيم
   const ringSegs = 48;
   const ringPts = [];
   for (let i = 0; i < ringSegs; i++) {
@@ -231,9 +237,6 @@ function buildModuleCTP528(ox, oy, oz, alpha) {
     }
   });
 
-  // 21 gauge — موزعة على 2 حلقات
-  // حلقة خارجية (r=68): 11 gauge للسعات المنخفضة (1-11 lp/cm) = أشرطة عريضة
-  // حلقة داخلية (r=44): 10 gauge للسعات العالية (12-21 lp/cm) = أشرطة ضيقة
   for (let g = 0; g < CTP528_GAUGE_COUNT; g++) {
     let ringR, ringIdx, ringCount;
     if (g < 11) { ringR = CTP528_GAUGE_RING_MM; ringIdx = g; ringCount = 11; }
@@ -248,7 +251,6 @@ function buildModuleCTP528(ox, oy, oz, alpha) {
     const isHov = state.hoveredSubItem && state.hoveredSubItem.id === gaugeId;
     const isSel = state.selectedSubItem && state.selectedSubItem.id === gaugeId;
 
-    // عدد الأشرطة يتناسب مع السعة
     const bars = Math.min(2 + Math.floor(g * 0.12), 4);
     const span = 11;
     const step = span / bars;
@@ -288,7 +290,6 @@ function buildModuleCTP528(ox, oy, oz, alpha) {
     });
   }
 
-  // 2 WC beads
   CTP528_BEADS.forEach(function (bead) {
     addBead(frame, bead.x, bead.y, half + 2.0, CTP528_BEAD_DIAMETER_MM / 2,
       [245, 158, 11], alpha * 0.95, {
@@ -297,13 +298,14 @@ function buildModuleCTP528(ox, oy, oz, alpha) {
   });
 }
 
-/* ---------- 5) شريحة CTP515 — 27 supra (9 × 3 contrasts) + 4 sub-slice ---------- */
 function buildModuleCTP515(ox, oy, oz, alpha) {
   const frame = makeFrame(ox, oy, oz);
   const half = MODULE_HALF_DEPTH;
   const meta = MODULE_META.ctp515;
   const segs = getSegments();
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+  registerBodyHit('ctp515', frame, transformView(frame(0, 0, 0)).z - 5);
 
   addCylinder(frame, PHANTOM_INNER_R, -half, half, segs.body,
     function (n) { return pmmaBodyFill(n, meta.bodyTint); },
@@ -319,7 +321,6 @@ function buildModuleCTP515(ox, oy, oz, alpha) {
       c.fillText('CTP515 • LOW-C', p.sx, p.sy);
     }, alpha * 0.46, null, { specular: !isMobile, rim: true });
 
-  // --- Supra-slice: 3 حلقات (1.0%, 0.5%, 0.3%)، 9 أقطار لكل حلقة ---
   CTP515_SUPRA_CONTRASTS.forEach(function (contrast) {
     CTP515_SUPRA_DIAMETERS_MM.forEach(function (dMM, idx) {
       const ang = (idx / CTP515_SUPRA_DIAMETERS_MM.length) * Math.PI * 2;
@@ -370,7 +371,6 @@ function buildModuleCTP515(ox, oy, oz, alpha) {
     });
   });
 
-  // --- Sub-slice: 4 أقطار (3,5,7,9mm) @ 1.0% ---
   CTP515_SUB_DIAMETERS_MM.forEach(function (dMM, i) {
     const ang = (i / CTP515_SUB_DIAMETERS_MM.length) * Math.PI * 2 + 0.78;
     const tx = Math.cos(ang) * CTP515_SUB_RING_MM;
@@ -421,13 +421,14 @@ function buildModuleCTP515(ox, oy, oz, alpha) {
   });
 }
 
-/* ---------- 6) شريحة CTP486 — 5 ROIs (مركز + 4 جهات) ---------- */
 function buildModuleCTP486(ox, oy, oz, alpha) {
   const frame = makeFrame(ox, oy, oz);
   const half = MODULE_HALF_DEPTH;
   const meta = MODULE_META.ctp486;
   const segs = getSegments();
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+  registerBodyHit('ctp486', frame, transformView(frame(0, 0, 0)).z - 5);
 
   addCylinder(frame, PHANTOM_INNER_R, -half, half, segs.body,
     function (n) { return pmmaBodyFill(n, meta.bodyTint); },
@@ -493,13 +494,14 @@ function buildModuleCTP486(ox, oy, oz, alpha) {
   });
 }
 
-/* ---------- 7) شريحة CTP591 — 4 MTF beads + 2 bead ramps ---------- */
 function buildModuleCTP591(ox, oy, oz, alpha) {
   const frame = makeFrame(ox, oy, oz);
   const half = MODULE_HALF_DEPTH;
   const meta = MODULE_META.ctp591;
   const segs = getSegments();
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+  registerBodyHit('ctp591', frame, transformView(frame(0, 0, 0)).z - 5);
 
   addCylinder(frame, PHANTOM_INNER_R, -half, half, segs.body,
     function (n) { return pmmaBodyFill(n, meta.bodyTint); },
@@ -515,7 +517,6 @@ function buildModuleCTP591(ox, oy, oz, alpha) {
       c.fillText('CTP591 • MTF / Thickness', p.sx, p.sy);
     }, alpha * 0.46, null, { specular: !isMobile, rim: true });
 
-  // 4 MTF beads — في خط أفقي فوق المنتصف
   CTP591_BEADS.forEach(function (bead) {
     addBead(frame, bead.x, bead.y, half + 2.0, CTP591_BEAD_DIAMETER_MM / 2,
       [124, 58, 237], alpha * 0.95, {
@@ -523,7 +524,6 @@ function buildModuleCTP591(ox, oy, oz, alpha) {
       });
   });
 
-  // 2 Bead Ramps — Coarse & Fine — لقياس سماكة الشريحة
   CTP591_RAMPS.forEach(function (ramp, i) {
     const rampY = (i === 0) ? 65 : -65;
     addWireRamp(frame, 0, rampY, (i === 0 ? 1 : -1), half + 1.5,
@@ -534,7 +534,6 @@ function buildModuleCTP591(ox, oy, oz, alpha) {
   });
 }
 
-/* ---------- 8) الغلاف الخارجي PMMA + خط اللمعة الأمامي ---------- */
 function buildOuterPMMAShell(zSpanHalf, alpha) {
   const frame = makeFrame(0, 0, 0);
   const segs = getSegments();
@@ -550,7 +549,6 @@ function buildOuterPMMAShell(zSpanHalf, alpha) {
       'rgba(255,255,255,0.34)', alpha * 0.36);
   });
 
-  // خط اللمعة الأمامي (بصري فقط)
   renderQueue.push({
     depth: 140,
     draw: function () {
