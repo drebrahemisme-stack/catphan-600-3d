@@ -16,6 +16,7 @@ const sheetHandle   = document.getElementById('sheet-handle');
 const bottomDock    = document.getElementById('bottom-dock');
 const calloutEl     = document.getElementById('active-callout');
 const hoverTip      = document.getElementById('hover-tooltip');
+const canvasEl      = document.getElementById('scene-canvas'); /* FIX: local ref */
 
 /* ---------- 2) عرض اللوحة ---------- */
 function getPanelWidth() {
@@ -149,15 +150,14 @@ function updatePanelContent(hit) {
   updateNavButtons();
 }
 
-/* ---------- 5) حساب Pan آمن (حل مشكلة الموبايل) ---------- */
+/* ---------- 5) حساب Pan آمن ---------- */
 function safePanTo(hit) {
   const willBeSheet = width <= 900;
 
   if (willBeSheet) {
-    // ارتفاع الشيت الحالي على الشاشة
     const sheetTopPx = height * (1 - state.panel.sheetHeight / 100);
-    const safeTopPx = 100;                    // header + callout
-    const safeBottomPx = sheetTopPx - 30;     // 30px margin
+    const safeTopPx = 100;
+    const safeBottomPx = sheetTopPx - 30;
 
     let desiredY = hit.sy;
     if (hit.sy < safeTopPx) desiredY = safeTopPx + 20;
@@ -167,12 +167,10 @@ function safePanTo(hit) {
       state.targetPanY = state.panY + (desiredY - hit.sy);
     }
 
-    // توسيط أفقي لو الهدف بعيد عن المنتصف
     if (Math.abs(hit.sx - width / 2) > width * 0.25) {
       state.targetPanX = state.panX + (width / 2 - hit.sx) * 0.5;
     }
   } else {
-    // ديسكتوب — إزاحة أفقية حسب جهة اللوحة
     const panelW = getPanelWidth();
     let shiftX = 0;
     if (state.panel.side === 'right') {
@@ -199,7 +197,6 @@ function openTextbookPanel(hit, side) {
   state.panel.isSheet = willBeSheet;
   state.panel.side = willBeSheet ? 'bottom' : side;
 
-  // احسب Pan آمن عند أول فتح أو تغيير الجهة
   const needsPan = !wasOpen ||
     (wasSheet !== willBeSheet) ||
     (!willBeSheet && wasSide !== side);
@@ -296,7 +293,7 @@ function navigateSubItem(direction) {
   updatePanelContent(nextItem);
 }
 
-/* ---------- 10) زوايا (Yaw/Pitch) ---------- */
+/* ---------- 10) زوايا ---------- */
 function updateAngleInputs() {
   const yawInp = document.getElementById('input-yaw');
   const pitchInp = document.getElementById('input-pitch');
@@ -361,7 +358,6 @@ function setSelectedModule(modKey) {
     btn.classList.toggle('active', btn.dataset.mod === modKey);
   });
 
-  // إغلاق اللوحة عند تغيير الوحدة من الأزرار
   if (state.panel.open) closeTextbookPanel();
 
   if (modKey === 'all') {
@@ -464,7 +460,7 @@ sheetHandle.addEventListener('pointerdown', function (e) {
 });
 
 /* --- Pointer Down على الكانفس (بدء السحب) --- */
-canvas.addEventListener('pointerdown', function (e) {
+canvasEl.addEventListener('pointerdown', function (e) {
   state.dragging = true;
   state.dragMoved = false;
   state.lastX = e.clientX;
@@ -473,7 +469,6 @@ canvas.addEventListener('pointerdown', function (e) {
 
 /* --- Pointer Move على النافذة (سحب الشيت + Hover + Drag) --- */
 window.addEventListener('pointermove', function (e) {
-  // (أ) سحب الشيت
   if (state.panel.isDraggingSheet) {
     const dy = e.clientY - sheetDragStartY;
     const dyPercent = (dy / height) * 100;
@@ -484,11 +479,10 @@ window.addEventListener('pointermove', function (e) {
     return;
   }
 
-  // (ب) Hover
   if (!state.dragging) {
     const hit = findHitTarget(e.clientX, e.clientY);
     state.hoveredSubItem = hit;
-    canvas.style.cursor = hit ? 'pointer' : 'grab';
+    canvasEl.style.cursor = hit ? 'pointer' : 'grab';
 
     if (hit && !state.panel.open && e.pointerType !== 'touch') {
       hoverTip.textContent = hit.label;
@@ -501,7 +495,6 @@ window.addEventListener('pointermove', function (e) {
     return;
   }
 
-  // (ج) Drag (تدوير)
   const dx = e.clientX - state.lastX;
   const dy = e.clientY - state.lastY;
   if (Math.abs(dx) + Math.abs(dy) > 3) state.dragMoved = true;
@@ -514,24 +507,20 @@ window.addEventListener('pointermove', function (e) {
 
 /* --- Pointer Up على النافذة --- */
 window.addEventListener('pointerup', function (e) {
-  // إنهاء سحب الشيت
   if (state.panel.isDraggingSheet) {
     state.panel.isDraggingSheet = false;
     if (state.panel.sheetHeight < 30) closeTextbookPanel();
     return;
   }
 
-  // كشف الكليك (مفيش سحب)
   const wasClick = state.dragging && !state.dragMoved;
   state.dragging = false;
   if (!wasClick) return;
 
-  // تجاهل الكليكات على UI عناصر ثابتة
   if (e.target && e.target.closest && e.target.closest('aside, nav, header, #bottom-dock')) return;
 
   const hit = findHitTarget(e.clientX, e.clientY);
 
-  // مفيش هدف → إغلاق اللوحة
   if (!hit) {
     if (state.panel.open) {
       closeTextbookPanel();
@@ -541,10 +530,8 @@ window.addEventListener('pointerup', function (e) {
     return;
   }
 
-  // تغيير الوحدة لو الهدف من وحدة تانية
   if (state.selectedMod !== hit.modKey) setSelectedModule(hit.modKey);
 
-  // نفس العنصر + اللوحة مفتوحة → Toggle off
   const alreadySelected = state.selectedSubItem && state.selectedSubItem.id === hit.id;
   if (alreadySelected && state.panel.open) {
     closeTextbookPanel();
@@ -553,7 +540,6 @@ window.addEventListener('pointerup', function (e) {
     return;
   }
 
-  // تحديد عنصر جديد
   state.selectedSubItem = hit;
   onInspectSelection({ type: 'sub-element', id: hit.id, modKey: hit.modKey, label: hit.label, sx: hit.sx, sy: hit.sy, worldPos: hit.worldPos });
 
@@ -562,7 +548,7 @@ window.addEventListener('pointerup', function (e) {
 });
 
 /* --- Touch: Pinch Zoom --- */
-canvas.addEventListener('touchstart', function (e) {
+canvasEl.addEventListener('touchstart', function (e) {
   if (e.touches.length === 2) {
     state.pinchDist = Math.hypot(
       e.touches[0].clientX - e.touches[1].clientX,
@@ -571,7 +557,7 @@ canvas.addEventListener('touchstart', function (e) {
   }
 }, { passive: true });
 
-canvas.addEventListener('touchmove', function (e) {
+canvasEl.addEventListener('touchmove', function (e) {
   if (e.touches.length === 2 && state.pinchDist) {
     const dist = Math.hypot(
       e.touches[0].clientX - e.touches[1].clientX,
@@ -583,12 +569,12 @@ canvas.addEventListener('touchmove', function (e) {
   }
 }, { passive: true });
 
-canvas.addEventListener('touchend', function () {
+canvasEl.addEventListener('touchend', function () {
   state.pinchDist = null;
 }, { passive: true });
 
 /* --- Wheel Zoom --- */
-canvas.addEventListener('wheel', function (e) {
+canvasEl.addEventListener('wheel', function (e) {
   e.preventDefault();
   const delta = e.deltaY > 0 ? -0.1 : 0.1;
   state.targetZoom = clamp(state.targetZoom + delta, 0.55, 1.85);
