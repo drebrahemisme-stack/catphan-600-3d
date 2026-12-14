@@ -2,7 +2,6 @@
 
 /* ==========================================================================
    Catphan® 600 — UI Layer
-   اللوحة، الأزرار، سحب الشيت، Hover، Callout، Prev/Next، الزوايا
    ========================================================================== */
 
 /* ---------- 1) مراجع DOM ---------- */
@@ -16,7 +15,7 @@ const sheetHandle   = document.getElementById('sheet-handle');
 const bottomDock    = document.getElementById('bottom-dock');
 const calloutEl     = document.getElementById('active-callout');
 const hoverTip      = document.getElementById('hover-tooltip');
-const canvasEl      = document.getElementById('scene-canvas'); /* FIX: local ref */
+const canvasEl      = document.getElementById('scene-canvas');
 
 /* ---------- 2) عرض اللوحة ---------- */
 function getPanelWidth() {
@@ -134,7 +133,7 @@ function getTextbookContent(hit) {
   };
 }
 
-/* ---------- 4) تحديث محتوى اللوحة (بدون أنيميشن) ---------- */
+/* ---------- 4) تحديث محتوى اللوحة ---------- */
 function updatePanelContent(hit) {
   const content = getTextbookContent(hit);
   panelEyebrow.textContent = content.eyebrow;
@@ -374,7 +373,6 @@ function setSelectedModule(modKey) {
    14) EVENT LISTENERS
    ========================================================================== */
 
-/* --- أزرار الوحدات --- */
 document.querySelectorAll('#module-buttons .neu-btn').forEach(function (btn) {
   btn.addEventListener('click', function () {
     const mod = btn.dataset.mod;
@@ -383,27 +381,24 @@ document.querySelectorAll('#module-buttons .neu-btn').forEach(function (btn) {
   });
 });
 
-/* --- Auto-rotate --- */
 document.getElementById('btn-autorotate').addEventListener('click', function () {
   state.autoRotate = !state.autoRotate;
   this.classList.toggle('toggle-on', state.autoRotate);
 });
 
-/* --- Explode --- */
 document.getElementById('btn-explode').addEventListener('click', function () {
   state.targetExplode = state.targetExplode > 0.2 ? 0.0 : 1.0;
   this.classList.toggle('toggle-on', state.targetExplode > 0.2);
 });
 
-/* --- Zoom --- */
 document.getElementById('btn-zoom-in').addEventListener('click', function () {
   state.targetZoom = Math.min(1.85, state.targetZoom + 0.16);
 });
+
 document.getElementById('btn-zoom-out').addEventListener('click', function () {
   state.targetZoom = Math.max(0.55, state.targetZoom - 0.16);
 });
 
-/* --- Reset --- */
 document.getElementById('btn-reset').addEventListener('click', function () {
   state.yaw = -0.56;
   state.pitch = 0.34;
@@ -419,27 +414,24 @@ document.getElementById('btn-reset').addEventListener('click', function () {
   updateAngleInputs();
 });
 
-/* --- Angle inputs --- */
 document.getElementById('input-yaw').addEventListener('change', applyAngleInputs);
 document.getElementById('input-pitch').addEventListener('change', applyAngleInputs);
+
 document.getElementById('btn-zero-angle').addEventListener('click', function () {
   state.yaw = 0;
   state.pitch = 0;
   updateAngleInputs();
 });
 
-/* --- إغلاق اللوحة --- */
 document.getElementById('textbook-close').addEventListener('click', function () {
   closeTextbookPanel();
   state.selectedSubItem = null;
   onInspectSelection({ type: 'module', modKey: state.selectedMod, label: (MODULE_META[state.selectedMod] || {}).callout || '' });
 });
 
-/* --- Prev/Next --- */
 panelPrevBtn.addEventListener('click', function () { navigateSubItem(-1); });
 panelNextBtn.addEventListener('click', function () { navigateSubItem(+1); });
 
-/* --- Escape --- */
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && state.panel.open) {
     closeTextbookPanel();
@@ -448,7 +440,6 @@ window.addEventListener('keydown', function (e) {
   }
 });
 
-/* --- سحب الـ bottom sheet --- */
 let sheetDragStartY = 0;
 let sheetDragStartHeight = 45;
 
@@ -459,7 +450,7 @@ sheetHandle.addEventListener('pointerdown', function (e) {
   e.preventDefault();
 });
 
-/* --- Pointer Down على الكانفس (بدء السحب) --- */
+/* --- بدء الضغط على الكانفس (للموبايل والكمبيوتر) --- */
 canvasEl.addEventListener('pointerdown', function (e) {
   state.dragging = true;
   state.dragMoved = false;
@@ -467,7 +458,12 @@ canvasEl.addEventListener('pointerdown', function (e) {
   state.lastY = e.clientY;
 });
 
-/* --- Pointer Move على النافذة (سحب الشيت + Hover + Drag) --- */
+/* --- حماية إضافية لو المتصفح قاطع اللمسة فجأة --- */
+canvasEl.addEventListener('pointercancel', function () {
+  state.dragging = false;
+  state.dragMoved = false;
+});
+
 window.addEventListener('pointermove', function (e) {
   if (state.panel.isDraggingSheet) {
     const dy = e.clientY - sheetDragStartY;
@@ -497,7 +493,11 @@ window.addEventListener('pointermove', function (e) {
 
   const dx = e.clientX - state.lastX;
   const dy = e.clientY - state.lastY;
-  if (Math.abs(dx) + Math.abs(dy) > 3) state.dragMoved = true;
+  
+  /* 💡 التعديل الجذري: حساسية مختلفة للمس (15px) مقارنة بالماوس (3px) */
+  const threshold = (e.pointerType === 'touch') ? 15 : 3;
+  if (Math.abs(dx) + Math.abs(dy) > threshold) state.dragMoved = true;
+  
   state.lastX = e.clientX;
   state.lastY = e.clientY;
   state.yaw += dx * 0.0085;
@@ -505,7 +505,6 @@ window.addEventListener('pointermove', function (e) {
   updateAngleInputs();
 });
 
-/* --- Pointer Up على النافذة --- */
 window.addEventListener('pointerup', function (e) {
   if (state.panel.isDraggingSheet) {
     state.panel.isDraggingSheet = false;
@@ -547,7 +546,6 @@ window.addEventListener('pointerup', function (e) {
   openTextbookPanel(hit, side);
 });
 
-/* --- Touch: Pinch Zoom --- */
 canvasEl.addEventListener('touchstart', function (e) {
   if (e.touches.length === 2) {
     state.pinchDist = Math.hypot(
@@ -573,7 +571,6 @@ canvasEl.addEventListener('touchend', function () {
   state.pinchDist = null;
 }, { passive: true });
 
-/* --- Wheel Zoom --- */
 canvasEl.addEventListener('wheel', function (e) {
   e.preventDefault();
   const delta = e.deltaY > 0 ? -0.1 : 0.1;
